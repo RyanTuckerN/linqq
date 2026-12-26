@@ -48,8 +48,9 @@ export class GeneratorUtils {
 
   public static *skipWhile<T>(source: Iterable<T>, predicate: PredicateWithIndex<T>): Iterable<T> {
     let i = 0;
+    let skipping = true;
     for (const item of source) {
-      if (predicate(item, i++)) continue;
+      if (skipping && (skipping = predicate(item, i++))) continue;
       yield item;
     }
   }

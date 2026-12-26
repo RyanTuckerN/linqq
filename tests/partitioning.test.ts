@@ -72,6 +72,27 @@ test("skipWhile()", () => {
   // ).toEqual([bob, alice, charlie]);
 });
 
+test("skipWhile() only skips from the start", () => {
+  expect(
+    linq([1, 2, 5, 1, 2])
+      .skipWhile((x) => x < 3)
+      .toArray(),
+  ).toEqual([5, 1, 2]);
+
+  // The predicate is not called again once it has returned false.
+  const seen: [number, number][] = [];
+  linq([1, 5, 1])
+    .skipWhile((x, i) => {
+      seen.push([x, i]);
+      return x < 3;
+    })
+    .toArray();
+  expect(seen).toEqual([
+    [1, 0],
+    [5, 1],
+  ]);
+});
+
 test("pagination -> skip() and take()", () => {
   expect(linq(numsArray).skip(2).take(2).toArray()).toEqual([3, 4]);
   expect(linq(numsArray).skip(10).take(2).toArray()).toEqual([]);

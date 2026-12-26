@@ -15,23 +15,20 @@ export class OrderedEnumerable<T> extends IteratorBase<T> implements IOrderedEnu
     super(source);
   }
 
-  thenBy<TKey>(selector: (x: T) => TKey): this {
-    this.criteria = [...this.criteria, { selector, descending: false }];
-    return this;
+  thenBy<TKey>(selector: (x: T) => TKey): OrderedEnumerable<T> {
+    return new OrderedEnumerable(this.source, [...this.criteria, { selector, descending: false }]);
   }
-  thenByDescending<TKey>(selector: (x: T) => TKey): this {
-    this.criteria = [...this.criteria, { selector, descending: true }];
-    return this;
+  thenByDescending<TKey>(selector: (x: T) => TKey): OrderedEnumerable<T> {
+    return new OrderedEnumerable(this.source, [...this.criteria, { selector, descending: true }]);
   }
 
   public override toArray(): T[] {
     if (!this.sorted) this.sort();
-    return this.sorted!;
+    return this.sorted!.slice(); // a copy, so that callers cannot change the cached result
   }
 
   public override toList(): IList<T> {
-    if (!this.sorted) this.sort();
-    return createList(this.sorted!);
+    return createList(this.toArray());
   }
 
   public clone(): IteratorBase<T, T> {
@@ -98,13 +95,9 @@ export class OrderedEnumerable<T> extends IteratorBase<T> implements IOrderedEnu
         }
         const t = d.getTime();
         lo[i] = t & 0xffff_ffff;
-        const h = t / 0x1_0000_0000;
-        if (h > 0xffff_ffff) {
-          isDate = false;
-          break;
-        }
         if (!hi) hi = new Uint32Array(n);
-        hi[i] = (t / 0x1_0000_0000) >>> 0;
+        // Times before 1970 are negative. The offset keeps them unsigned and in order.
+        hi[i] = Math.floor(t / 0x1_0000_0000) + 0x8000_0000;
       }
       if (isDate) {
         const idx = new Array<number>(n);

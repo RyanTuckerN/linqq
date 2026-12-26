@@ -433,3 +433,67 @@ const employees = {
 };
 
 const employeesArray = Object.values(employees);
+
+describe("ordered sequences do not affect each other", () => {
+  const rows = [
+    { a: 2, b: 1 },
+    { a: 1, b: 1 },
+    { a: 1, b: 2 },
+  ];
+  const [r21, r11, r12] = rows;
+
+  test("thenBy() returns a new sequence and leaves the original alone", () => {
+    const byA = linq(rows).orderBy((x) => x.a);
+    const asc = byA.thenBy((x) => x.b);
+    const desc = byA.thenByDescending((x) => x.b);
+    expect(byA.toArray()).toEqual([r11, r12, r21]);
+    expect(asc.toArray()).toEqual([r11, r12, r21]);
+    expect(desc.toArray()).toEqual([r12, r11, r21]);
+  });
+
+  test("thenBy() still applies after the sequence has been read", () => {
+    const byA = linq(rows).orderBy((x) => x.a);
+    byA.toArray();
+    expect(byA.thenByDescending((x) => x.b).toArray()).toEqual([r12, r11, r21]);
+  });
+
+  test("changing the result of toArray() or toList() does not change the sequence", () => {
+    const sorted = linq([3, 1, 2]).orderBy((x) => x);
+    sorted.toArray().reverse();
+    expect(sorted.toArray()).toEqual([1, 2, 3]);
+    sorted.toList().add(99);
+    expect(sorted.toArray()).toEqual([1, 2, 3]);
+  });
+});
+
+describe("dates sort the same at any size", () => {
+  // Sequences of 2048 or more elements use a radix sort.
+  const HOUR = 3_600_000;
+  const dates = (n: number, from: number, step: number) =>
+    Array.from({ length: n }, (_, i) => new Date(from + ((i * 7919) % n) * step));
+  const times = (xs: Date[]) => xs.map((d) => d.getTime());
+
+  test.each([
+    ["before 1970", dates(3000, Date.UTC(1900, 0), HOUR)],
+    ["on both sides of 1970", dates(3000, -1500 * 24 * HOUR, 24 * HOUR)],
+    ["milliseconds around 1970", dates(3000, -1500, 1)],
+    ["after 1970", dates(3000, Date.UTC(2020, 0), HOUR)],
+    ["the whole range of Date", dates(3001, -8.64e15, 5.76e12)],
+  ])("%s", (_, input) => {
+    const expected = times(input).sort((a, b) => a - b);
+    expect(
+      times(
+        linq(input)
+          .orderBy((d) => d)
+          .toArray(),
+      ),
+    ).toEqual(expected);
+    expect(
+      times(
+        linq(input)
+          .orderByDescending((d) => d)
+          .toArray(),
+      ),
+    ).toEqual(expected.reverse());
+  });
+});

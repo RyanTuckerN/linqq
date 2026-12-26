@@ -77,13 +77,13 @@ export class GeneratorUtils {
 
   public static *union<T>(a: Iterable<T>, b: Iterable<T>, cmp?: IEqualityComparer<T>) {
     if (cmp) {
-      const set = hashSet<T>(a, cmp);
-      yield* a;
-      for (const x of b)
-        if (!set.has(x)) {
-          set.add(x);
-          yield x;
-        }
+      const seen = hashSet<T>([], cmp);
+      for (const source of [a, b])
+        for (const x of source)
+          if (!seen.has(x)) {
+            seen.add(x);
+            yield x;
+          }
     } else {
       const seen = new Set<T>();
       for (const v of a)
@@ -101,9 +101,9 @@ export class GeneratorUtils {
 
   public static *intersect<T>(a: Iterable<T>, b: Iterable<T>, cmp?: IEqualityComparer<T>) {
     const set = cmp ? hashSet<T>(b, cmp) : new Set<T>(b);
-    for (const v of a) if (set.has(v)) yield v;
+    for (const v of a) if (set.delete(v)) yield v; // deleted, so that it is only found once
   }
-  
+
   public static *except<T>(source: Iterable<T>, other: Iterable<T>, comparer?: IEqualityComparer<T>): Iterable<T> {
     let set: ISet<T>;
     if (comparer) {
@@ -112,7 +112,10 @@ export class GeneratorUtils {
       set = new Set<T>(other);
     }
     for (const item of source) {
-      if (!set.has(item)) yield item;
+      if (!set.has(item)) {
+        set.add(item);
+        yield item;
+      }
     }
   }
 
@@ -215,5 +218,6 @@ export class GeneratorUtils {
 
 interface ISet<T> {
   has: (item: T) => boolean;
+  add: (item: T) => unknown;
   values: () => Iterable<T>;
 }

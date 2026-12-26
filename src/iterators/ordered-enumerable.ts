@@ -51,15 +51,15 @@ export class OrderedEnumerable<T> extends IteratorBase<T> implements IOrderedEnu
 
     if (k === 1) {
       const { selector, descending } = this.criteria[0];
+      const dir = descending ? -1 : 1;
 
       // small‑N → native sort (cheapest)
       if (n < 2_048) {
         this.sorted = [...src].sort((a, b) => {
           const ka = selector(a);
           const kb = selector(b);
-          return ka < kb ? -1 : ka > kb ? 1 : 0;
+          return ka < kb ? -dir : ka > kb ? dir : 0;
         });
-        if (descending) this.sorted.reverse();
         return;
       }
 
@@ -77,9 +77,11 @@ export class OrderedEnumerable<T> extends IteratorBase<T> implements IOrderedEnu
       if (isUInt32) {
         const idx = new Array<number>(n);
         for (let i = 0; i < n; i++) idx[i] = i;
+        // Reversed before and after, equal elements end up in their original order.
+        if (descending) idx.reverse();
         this.radixSortIdx(keys32, idx);
+        if (descending) idx.reverse();
         this.sorted = idx.map((i) => src[i]);
-        if (descending) this.sorted.reverse();
         return;
       }
 
@@ -102,10 +104,11 @@ export class OrderedEnumerable<T> extends IteratorBase<T> implements IOrderedEnu
       if (isDate) {
         const idx = new Array<number>(n);
         for (let i = 0; i < n; i++) idx[i] = i;
+        if (descending) idx.reverse();
         this.radixSortIdx(lo, idx);
         this.radixSortIdx(hi!, idx);
+        if (descending) idx.reverse();
         this.sorted = idx.map((i) => src[i]);
-        if (descending) this.sorted.reverse();
         return;
       }
 
@@ -113,8 +116,7 @@ export class OrderedEnumerable<T> extends IteratorBase<T> implements IOrderedEnu
       const keys = src.map(selector);
       const idx = new Array<number>(n);
       for (let i = 0; i < n; i++) idx[i] = i;
-      idx.sort((i, j) => (keys[i] < keys[j] ? -1 : keys[i] > keys[j] ? 1 : 0));
-      if (descending) idx.reverse();
+      idx.sort((i, j) => (keys[i] < keys[j] ? -dir : keys[i] > keys[j] ? dir : 0));
       this.sorted = idx.map((i) => src[i]);
       return;
     }

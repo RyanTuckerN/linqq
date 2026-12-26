@@ -347,3 +347,47 @@ test("size", () => {
   const set = linq([1, 2, 3]).toHashSet();
   expect(set.size).toBe(3);
 });
+
+describe("set operations return each element once", () => {
+  const byId = {
+    hash: (x: { id: number }) => `${x.id}`,
+    equals: (a: { id: number }, b: { id: number }) => a.id === b.id,
+  };
+  const [a1, b1, a2, c1] = [{ id: 1 }, { id: 2 }, { id: 1 }, { id: 3 }];
+
+  test("intersect()", () => {
+    expect(linq([1, 1, 2, 3, 2]).intersect([2, 1, 2]).toArray()).toEqual([1, 2]);
+    const got = linq([a1, b1, a2])
+      .intersect([{ id: 1 }], byId)
+      .toArray();
+    expect(got).toHaveLength(1);
+    expect(got[0]).toBe(a1); // the first one, from the first sequence
+  });
+
+  test("except()", () => {
+    expect(linq([1, 1, 2, 3, 3]).except([2]).toArray()).toEqual([1, 3]);
+    const got = linq([a1, b1, a2])
+      .except([{ id: 2 }], byId)
+      .toArray();
+    expect(got).toHaveLength(1);
+    expect(got[0]).toBe(a1);
+  });
+
+  test("union() with a comparer", () => {
+    const got = linq([a1, b1, a2])
+      .union([{ id: 2 }, c1, { id: 3 }], byId)
+      .toArray();
+    expect(got).toHaveLength(3);
+    [a1, b1, c1].forEach((x, i) => expect(got[i]).toBe(x));
+  });
+
+  test("can be read twice, and leave their input alone", () => {
+    const other = [1, 2];
+    for (const q of [linq([1, 1, 3]).intersect(other), linq([3, 3, 1]).except(other)]) {
+      const first = q.toArray();
+      expect(first).toHaveLength(1);
+      expect(q.toArray()).toEqual(first);
+    }
+    expect(other).toEqual([1, 2]);
+  });
+});

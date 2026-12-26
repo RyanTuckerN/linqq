@@ -497,3 +497,36 @@ describe("dates sort the same at any size", () => {
     ).toEqual(expected.reverse());
   });
 });
+
+describe("orderByDescending() keeps equal elements in their original order", () => {
+  // Each size and kind of key takes its own path.
+  const keys: [string, (i: number) => unknown][] = [
+    ["integers", (i) => i % 7],
+    ["dates", (i) => new Date(((i % 7) - 3) * 86_400_000)],
+    ["strings", (i) => `k${i % 7}`],
+    ["negative and fractional numbers", (i) => (i % 7) / 2 - 1],
+  ];
+  test.each(keys.flatMap(([name, key]) => [10, 3000].map((n) => [name, n, key] as const)))(
+    "%s, %i elements",
+    (_, n, key) => {
+      const rows = Array.from({ length: n }, (_, i) => ({ i, k: key(i) }));
+      const byKey = (dir: number) =>
+        [...rows].sort((a, b) => dir * ((a.i % 7) - (b.i % 7)) || a.i - b.i).map((r) => r.i);
+      const order = (xs: { i: number }[]) => xs.map((r) => r.i);
+      expect(
+        order(
+          linq(rows)
+            .orderByDescending((r) => r.k)
+            .toArray(),
+        ),
+      ).toEqual(byKey(-1));
+      expect(
+        order(
+          linq(rows)
+            .orderBy((r) => r.k)
+            .toArray(),
+        ),
+      ).toEqual(byKey(1));
+    },
+  );
+});

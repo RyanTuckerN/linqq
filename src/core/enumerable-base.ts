@@ -126,6 +126,13 @@ export class EnumerableBase<T> implements IEnumerable<T> {
     return `${this.constructor.name} { ${this.toArray().join(", ")} }`;
   }
 
+  /**
+   * Called by `JSON.stringify`: a sequence is written as an array of its elements.
+   */
+  toJSON(): unknown {
+    return this.toArray();
+  }
+
   ensureList(): IList<T> {
     return this.toList();
   }

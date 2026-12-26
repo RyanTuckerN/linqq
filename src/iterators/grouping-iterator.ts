@@ -43,4 +43,8 @@ class Grouping<TKey, TValue> extends EnumerableBase<TValue> implements IGrouping
   toArray(): TValue[] {
     return this.source as TValue[];
   }
+
+  toJSON(): { key: TKey; items: TValue[] } {
+    return { key: this.key, items: this.toArray() };
+  }
 }
